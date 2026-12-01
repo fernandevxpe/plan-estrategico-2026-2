@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { brlPrecise } from "@/lib/financeiro/format";
@@ -78,6 +78,28 @@ export function FinPagarPorPessoa({
   const [emVoo, setEmVoo] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const parar = useRef(false);
+
+  // `?marcar=todos` abre com tudo que pode sair já marcado: o dono quer ver o
+  // total do envio antes de clicar (pedido de 01/12/2026). Só marca; enviar
+  // continua exigindo o clique e a confirmação.
+  useEffect(() => {
+    // `?marcar=consultoria` marca só aquele tipo (comissão de obra sai pelo Nubank).
+    const busca = new URLSearchParams(window.location.search);
+    const marcar = busca.get("marcar");
+    if (!marcar) return;
+    // `&exceto=91,95` deixa pessoas de fora (ex.: quem saiu da empresa).
+    const exceto = new Set((busca.get("exceto") ?? "").split(",").map((x) => Number(x)).filter(Boolean));
+    setMarcadas(
+      new Set(
+        linhas
+          .filter((l) => marcar === "todos" || l.rotulo === marcar)
+          .filter((l) => !exceto.has(l.personId))
+          .filter((l) => !l.impedimento && l.valorCents > 0 && (!l.ordem || PODEM_SAIR.has(l.ordem.status)))
+          .map((l) => l.chaveDedupe)
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pessoas = useMemo(
     () => [...new Map(linhas.map((l) => [l.personId, l.pessoa])).entries()].sort((a, b) => a[1].localeCompare(b[1])),

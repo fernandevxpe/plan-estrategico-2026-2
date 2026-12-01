@@ -9,20 +9,30 @@ import type { LinhaPagar } from "@/components/financeiro/FinPagarPorPessoa";
  *
  * `origemRef` é `fin_person:N:reembolso` ou `fin_person:N:comissao:<pacote>`.
  */
-export function linhasPagarPorPessoa(contas: ContasAPagar, natureza: "reembolso" | "comissao"): LinhaPagar[] {
+type Natureza = "reembolso" | "comissao" | "salario" | "prolabore";
+
+const ROTULO_NATUREZA: Record<string, string> = { salario: "salário", prolabore: "pró-labore" };
+
+export function linhasPagarPorPessoa(contas: ContasAPagar, natureza: Natureza | Natureza[]): LinhaPagar[] {
+  const quais = new Set(Array.isArray(natureza) ? natureza : [natureza]);
   return contas.linhas
     .filter((l) => l.origemTabela === "fin_person" && l.origemId != null)
-    .filter((l) => (l.origemRef ?? "").split(":")[2] === natureza)
-    .map((l) => paraLinha(l, natureza));
+    .filter((l) => quais.has((l.origemRef ?? "").split(":")[2] as Natureza))
+    .map((l) => paraLinha(l, (l.origemRef ?? "").split(":")[2] as Natureza));
 }
 
-function paraLinha(l: ContaAPagar, natureza: "reembolso" | "comissao"): LinhaPagar {
+function paraLinha(l: ContaAPagar, natureza: Natureza): LinhaPagar {
   const pacote = natureza === "comissao" ? ((l.origemRef ?? "").split(":")[3] ?? null) : null;
   return {
     chaveDedupe: l.chaveDedupe,
     personId: Number(l.origemId),
     pessoa: l.contraparte ?? "—",
-    rotulo: pacote ? (ROTULO_PACOTE as Record<string, string>)[pacote] ?? pacote : null,
+    rotulo: pacote
+      ? (ROTULO_PACOTE as Record<string, string>)[pacote] ?? pacote
+      : ROTULO_NATUREZA[natureza]
+        ? // Salário fracionado tem a parcela no 4º segmento: "salario:1".
+          `${ROTULO_NATUREZA[natureza]}${(l.origemRef ?? "").split(":")[3] ? ` ${(l.origemRef ?? "").split(":")[3]}ª parte` : ""}`
+        : null,
     valorCents: l.valorCents,
     counterpartyId: l.counterpartyId,
     descricao: l.descricao,

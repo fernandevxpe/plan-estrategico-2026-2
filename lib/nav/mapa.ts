@@ -149,6 +149,9 @@ export const FINANCEIRO_GRUPOS: Grupo[] = [
     label: "Pessoas",
     rotas: [
       { href: "/financeiro/pessoas", label: "Custo com pessoas" },
+      // Salário e pró-labore por pessoa, sem a equipe de obras (paga pelo
+      // Nubank) e sem a "projeção agregada antiga" de Contas a pagar.
+      { href: "/financeiro/salarios", label: "Salários" },
       { href: "/financeiro/comissoes", label: "Comissões" },
       { href: "/financeiro/reembolsos", label: "Reembolsos" },
       // "Fila do time" é a caixa de entrada do ADMIN. O oposto dela, o que a

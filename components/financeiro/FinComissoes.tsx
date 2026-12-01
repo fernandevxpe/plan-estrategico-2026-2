@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import type { PainelComissoes } from "@/lib/financeiro/comissoes";
+import type { ComissaoItem, PainelComissoes } from "@/lib/financeiro/comissoes";
 import { FinComissoesGestao } from "./FinComissoesGestao";
 import {
   FORMAS_PAGAMENTO,
@@ -241,6 +241,8 @@ export function FinComissoes({ dados }: { dados: PainelComissoes }) {
           }}
         />
       ) : null}
+
+      <CadastradasHoje dados={dados} enviar={enviar} pendente={pendente} />
 
       <FinComissoesGestao dados={dados} enviar={enviar} pendente={pendente} />
 
@@ -809,6 +811,98 @@ function FormComissao({
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+/**
+ * O que entrou HOJE, logo abaixo do botão de lançar, com Remover em cada linha.
+ *
+ * Em 01/12/2026 o Gabriel cadastrou Via Jardim três vezes (R$ 800, R$ 616 e
+ * R$ 560; o certo era só R$ 560), e o excluir só existia dentro da matriz
+ * recolhida e da aba Recentes. Quem acabou de errar precisa do botão ao lado
+ * do que acabou de fazer.
+ */
+function CadastradasHoje({
+  dados,
+  enviar,
+  pendente
+}: {
+  dados: PainelComissoes;
+  enviar: (url: string, metodo: string, corpo?: unknown) => Promise<boolean>;
+  pendente: boolean;
+}) {
+  const [pessoa, setPessoa] = useState("");
+  const deHoje = dados.itens
+    .filter((i) => i.criadoEm.startsWith(dados.hoje))
+    .sort((a, b) => a.pessoa.localeCompare(b.pessoa) || b.criadoEm.localeCompare(a.criadoEm));
+  if (!deHoje.length) return null;
+  const pessoas = [...new Map(deHoje.map((i) => [i.personId, i.pessoa])).entries()];
+  const visiveis = deHoje.filter((i) => !pessoa || String(i.personId) === pessoa);
+  const total = visiveis.reduce((s, i) => s + i.valorCents, 0);
+
+  async function remover(i: ComissaoItem) {
+    const serie = i.serieId != null;
+    const ok = window.confirm(
+      serie
+        ? `"${i.descricao}" é parcela de uma série. Remover a SÉRIE inteira (todas as parcelas) de ${i.pessoa}?`
+        : `Remover "${i.descricao}" de ${i.pessoa}, ${brlPrecise(i.valorCents)}?`
+    );
+    if (!ok) return;
+    await enviar(serie ? `/api/financeiro/comissoes/serie/${i.serieId}` : `/api/financeiro/comissoes/${i.id}`, "DELETE");
+  }
+
+  return (
+    <section className="card" aria-label="Comissões cadastradas hoje">
+      <h2 className="card-title">Cadastradas hoje</h2>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+        <select className="fin-select" value={pessoa} onChange={(e) => setPessoa(e.target.value)} aria-label="Pessoa">
+          <option value="">todas as pessoas</option>
+          {pessoas.map(([id, nome]) => (
+            <option key={id} value={id}>
+              {nome}
+            </option>
+          ))}
+        </select>
+        <span className="fin-card-hint">
+          {visiveis.length} lançamento(s) · {brlPrecise(total)}
+        </span>
+      </div>
+      <table className="fin-table">
+        <thead>
+          <tr>
+            <th>Pessoa</th>
+            <th>Descrição</th>
+            <th>Mês</th>
+            <th className="num">Valor</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {visiveis.map((i) => (
+            <tr key={i.id}>
+              <td>{i.pessoa}</td>
+              <td>
+                {i.descricao}
+                {i.parcelasTotal && i.parcelasTotal > 1 ? ` (${i.parcela}/${i.parcelasTotal})` : ""}
+                {i.tipoNome ? <div className="fin-desc-sub">{i.tipoNome}</div> : null}
+              </td>
+              <td>{monthKeyLabel(i.competencia)}</td>
+              <td className="num fin-table-money">{brlPrecise(i.valorCents)}</td>
+              <td>
+                {i.ordemNoBanco ? (
+                  <span className="fin-desc-sub" title="Já foi para o banco: não dá para remover">
+                    na ordem {i.ordemNoBanco}
+                  </span>
+                ) : (
+                  <button type="button" className="fin-btn-ghost fin-btn-mini" disabled={pendente} onClick={() => remover(i)}>
+                    {i.serieId != null ? "remover série" : "remover"}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

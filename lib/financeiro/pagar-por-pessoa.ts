@@ -42,7 +42,9 @@ function paraLinha(l: ContaAPagar, natureza: Natureza): LinhaPagar {
     origemId: l.origemId,
     pix: l.pixMascarado,
     impedimento: l.impedimento ? MOTIVO_IMPEDIMENTO[l.impedimento] : null,
-    ordem: l.ordem ? { id: l.ordem.id, code: l.ordem.code, status: l.ordem.status, pagoCents: l.ordem.pagoCents } : null,
+    ordem: l.ordem
+      ? { id: l.ordem.id, code: l.ordem.code, status: l.ordem.status, pagoCents: l.ordem.pagoCents, dia: l.ordem.scheduledFor }
+      : null,
     detalhes: l.pedacos.map((p) => ({
       chave: `c-${p.id}`,
       valorCents: p.valorCents,

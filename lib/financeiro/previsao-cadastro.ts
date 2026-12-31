@@ -125,10 +125,34 @@ export const SQL_PREVISAO_CADASTRO = `
      GROUP BY cd.person_id
   ),
   ree AS (
-    SELECT person_id, SUM(valor_parcela_cents)::bigint AS valor_cents
-      FROM fin_reembolso_saldo_unificado_v
-     WHERE NOT quitado AND parcelas_restantes >= 1
-     GROUP BY person_id
+    SELECT person_id, SUM(valor_cents)::bigint AS valor_cents FROM (
+      SELECT person_id, valor_parcela_cents AS valor_cents
+        FROM fin_reembolso_saldo_unificado_v
+       WHERE NOT quitado AND parcelas_restantes >= 1
+      UNION ALL
+      /*
+       * Preparar o pagamento do MÊS SEGUINTE antes de ele começar. A view
+       * (0195) só enxerga pedido até o mês corrente; em 31/12/2026, ao montar
+       * o PIX de 02/01, ficavam de fora R$ 1.070,55 já lançados no pedido de
+       * janeiro (recorrentes do Cleber, Belo e Audrey, Curso Mesh 3/12 e 3
+       * itens do Igor). E a ordem é uma por pessoa e mês: programar sem eles
+       * travava a diferença. Mesmos filtros da view, só a janela de mês muda.
+       */
+      SELECT r.person_id, i.amount_cents
+        FROM fin_reimbursement_item i
+        JOIN fin_reimbursement r ON r.id = i.reimbursement_id
+        CROSS JOIN alvo
+       WHERE COALESCE(r.status, 'aprovado') NOT IN ('pago', 'rejeitado')
+         AND COALESCE(i.status, 'aprovado') NOT IN ('pago', 'rejeitado', 'cancelado')
+         AND r.reference_month >  date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date
+         AND r.reference_month <= alvo.mes
+         AND NOT EXISTS (
+           SELECT 1 FROM fin_reembolso_item a
+            WHERE a.person_id = r.person_id
+              AND a.competencia = date_trunc('month', r.reference_month)::date
+         )
+    ) x
+    GROUP BY person_id
   )
   SELECT p.id                                   AS person_id,
          p.name                                 AS pessoa,

@@ -37,7 +37,32 @@ export function FinReembolsosPagar({
       linhas.map((l) => ({
         ...l,
         rotulo: null,
-        detalhes: dados.saldoAberto
+        detalhes: [
+          ...dados.saldoAberto,
+          // Pedidos entre o mês corrente e o do pagamento (ver previsao-cadastro.ts, `ree`).
+          ...dados.itens
+            .filter(
+              (i) =>
+                i.origem === "app" &&
+                i.competencia > dados.mesAtual &&
+                i.competencia <= P &&
+                !["pago", "rejeitado", "cancelado"].includes(i.status) &&
+                i.statusReembolso !== "pago"
+            )
+            .map((i) => ({
+              origem: "app" as const,
+              chave: `fut-${i.chave}`,
+              personId: i.personId,
+              pessoa: i.pessoa,
+              descricao: i.descricao,
+              ultimaCompetencia: i.competencia,
+              parcela: i.parcela ?? 1,
+              parcelasTotal: i.parcelasTotal ?? 1,
+              valorParcelaCents: i.valorCents,
+              parcelasRestantes: 1,
+              saldoCents: i.valorCents
+            }))
+        ]
           .filter((s) => s.personId === l.personId && s.parcelasRestantes > 0 && s.ultimaCompetencia.slice(0, 10) <= P)
           .sort((a, b) => a.origem.localeCompare(b.origem) || a.ultimaCompetencia.localeCompare(b.ultimaCompetencia))
           .map((s) => ({

@@ -20,8 +20,9 @@ export const dynamic = "force-dynamic";
  * do cadastro (`fin_person:N:salario|prolabore`), as mesmas `chaveDedupe`.
  * A equipe de obras não aparece: é paga pelo Nubank, na plataforma de obras.
  */
-export default async function SalariosPage() {
-  const contas = await getContasAPagar();
+export default async function SalariosPage({ searchParams }: { searchParams: Promise<{ pagar?: string }> }) {
+  // `?pagar=AAAA-MM` prepara outro mês (ex.: em 31/12 o de janeiro).
+  const contas = await getContasAPagar((await searchParams).pagar ?? null);
   const mesPagamento = `${contas.competencia.slice(0, 7)}-01`;
   // Área "obras" no cadastro (fin_person.area) = paga pelo Nubank na plataforma
   // de obras. Misturar aqui pagaria duas vezes (dono, 01/12/2026).

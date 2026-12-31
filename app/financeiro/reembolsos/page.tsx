@@ -16,9 +16,15 @@ export const dynamic = "force-dynamic";
 export default async function ReembolsosPage({
   searchParams
 }: {
-  searchParams: Promise<{ pessoa?: string; mes?: string }>;
+  searchParams: Promise<{ pessoa?: string; mes?: string; pagar?: string }>;
 }) {
-  const [dados, gestao, contas] = await Promise.all([getPainelReembolsos(), getGestaoReembolsos(), getContasAPagar()]);
+  const sp0 = await searchParams;
+  // `?pagar=AAAA-MM` prepara o pagamento de outro mês (ex.: em 31/12 o de janeiro).
+  const [dados, gestao, contas] = await Promise.all([
+    getPainelReembolsos(),
+    getGestaoReembolsos(),
+    getContasAPagar(sp0.pagar ?? null)
+  ]);
   // A linha de reembolso de Contas a pagar é a que vira ordem — ver FinPagarPorPessoa.
   const linhasPagar = linhasPagarPorPessoa(contas, "reembolso");
   const sp = await searchParams;

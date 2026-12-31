@@ -13,8 +13,9 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function ComissoesPage() {
-  const [dados, contas] = await Promise.all([getPainelComissoes(), getContasAPagar()]);
+export default async function ComissoesPage({ searchParams }: { searchParams: Promise<{ pagar?: string }> }) {
+  const pagar = (await searchParams).pagar ?? null;
+  const [dados, contas] = await Promise.all([getPainelComissoes(), getContasAPagar(pagar)]);
   const mesPagamento = `${contas.competencia.slice(0, 7)}-01`;
 
   return (
